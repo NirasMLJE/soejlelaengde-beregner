@@ -116,14 +116,57 @@
 <canvas id="myChart"></canvas>
 
 <script>
-// Digitaliserede datapunkter fra nomogrammet
+// Custom scale positions based on original nomogram (0-8: 1872 units)
+const scaleMap = [
+  {x: 0, pos: 0},
+  {x: 1, pos: 1000/1872},
+  {x: 1.25, pos: 1198/1872},
+  {x: 1.5, pos: 1329/1872},
+  {x: 2, pos: 1496/1872},
+  {x: 3, pos: 1658/1872},
+  {x: 4, pos: 1744/1872},
+  {x: 8, pos: 1.0}
+];
+
+// Convert X value to custom position
+function xToPos(x) {
+  for (let i = 0; i < scaleMap.length - 1; i++) {
+    if (x >= scaleMap[i].x && x <= scaleMap[i+1].x) {
+      const ratio = (x - scaleMap[i].x) / (scaleMap[i+1].x - scaleMap[i].x);
+      return scaleMap[i].pos + ratio * (scaleMap[i+1].pos - scaleMap[i].pos);
+    }
+  }
+  return x <= 0 ? 0 : 1;
+}
+
+// Convert position back to X value
+function posToX(pos) {
+  for (let i = 0; i < scaleMap.length - 1; i++) {
+    if (pos >= scaleMap[i].pos && pos <= scaleMap[i+1].pos) {
+      const ratio = (pos - scaleMap[i].pos) / (scaleMap[i+1].pos - scaleMap[i].pos);
+      return scaleMap[i].x + ratio * (scaleMap[i+1].x - scaleMap[i].x);
+    }
+  }
+  return pos <= 0 ? 0 : 8;
+}
+
+// Digitaliserede datapunkter fra nomogrammet - transformed to custom positions
 const dataSets = {
-  "0":   [{x:0.1,y:1.4},{x:1,y:1.6},{x:2,y:1.8},{x:4,y:2.2},{x:8,y:2.6}],
-  "0.25":[{x:0.1,y:1.5},{x:1,y:1.7},{x:2,y:1.9},{x:4,y:2.4},{x:8,y:2.8}],
-  "0.5": [{x:0.1,y:1.6},{x:1,y:1.8},{x:2,y:2.0},{x:4,y:2.6},{x:8,y:3.0}],
-  "0.75":[{x:0.1,y:1.7},{x:1,y:1.9},{x:2,y:2.2},{x:4,y:2.8},{x:8,y:3.2}],
-  "1":   [{x:0.1,y:1.8},{x:1,y:2.0},{x:2,y:2.4},{x:4,y:3.0},{x:8,y:3.4}]
+  "0":   [{x:0.01,y:1.42},{x:0.2,y:1.47},{x:0.4,y:1.52},{x:0.6,y:1.56},{x:0.8,y:1.61},{x:1,y:1.66},{x:1.25,y:1.71},{x:1.5,y:1.76},{x:2,y:1.86},{x:3,y:2.07},{x:4,y:2.27},{x:8,y:2.94}],
+  "0.25":[{x:0.01,y:1.59},{x:0.2,y:1.64},{x:0.4,y:1.69},{x:0.6,y:1.74},{x:0.8,y:1.79},{x:1,y:1.84},{x:1.25,y:1.9},{x:1.5,y:1.97},{x:2,y:2.09},{x:3,y:2.31},{x:4,y:2.53},{x:8,y:3.21}],
+  "0.5": [{x:0.01,y:1.73},{x:0.2,y:1.79},{x:0.4,y:1.85},{x:0.6,y:1.91},{x:0.8,y:1.96},{x:1,y:2.03},{x:1.25,y:2.09},{x:1.5,y:2.16},{x:2,y:2.29},{x:3,y:2.52},{x:4,y:2.77},{x:8,y:3.55}],
+  "0.75":[{x:0.01,y:1.87},{x:0.2,y:1.93},{x:0.4,y:2},{x:0.6,y:2.06},{x:0.8,y:2.12},{x:1,y:2.18},{x:1.25,y:2.26},{x:1.5,y:2.33},{x:2,y:2.48},{x:3,y:2.74},{x:4,y:2.99},{x:8,y:3.73}],
+  "1":   [{x:0.01,y:2},{x:0.2,y:2.07},{x:0.4,y:2.13},{x:0.6,y:2.2},{x:0.8,y:2.27},{x:1,y:2.33},{x:1.25,y:2.41},{x:1.5,y:2.49},{x:2,y:2.64},{x:3,y:2.92},{x:4,y:3.21},{x:8,y:4.01}]
 };
+
+// Transform datasets to custom scale
+const transformedDataSets = {};
+Object.keys(dataSets).forEach(mu => {
+  transformedDataSets[mu] = dataSets[mu].map(point => ({
+    x: xToPos(point.x),
+    y: point.y
+  }));
+});
 
 // Toggle between input modes
 function toggleInputMode() {
@@ -169,9 +212,9 @@ const chart = new Chart(ctx, {
   type: 'line',
   data: {
     datasets: [
-      ...Object.keys(dataSets).map(mu => ({
+      ...Object.keys(transformedDataSets).map(mu => ({
         label: `μ = ${mu}`,
-        data: dataSets[mu],
+        data: transformedDataSets[mu],
         borderColor: getColor(mu),
         backgroundColor: getColor(mu),
         fill: false,
@@ -218,11 +261,9 @@ const chart = new Chart(ctx, {
         position: 'top',
         labels: {
           filter: function(item, chart) {
-            // Hide helper lines and calculated point from legend
             return !item.text.includes('hjælpelinje') && !item.text.includes('Beregnet punkt');
           },
           sort: function(a, b) {
-            // Sort μ values in ascending order
             const getVal = (label) => {
               const match = label.match(/μ = ([\d.]+)/);
               return match ? parseFloat(match[1]) : 999;
@@ -232,20 +273,36 @@ const chart = new Chart(ctx, {
         }
       },
       tooltip: {
-        enabled: true
+        enabled: true,
+        callbacks: {
+          title: function(context) {
+            const pos = context[0].parsed.x;
+            const realX = posToX(pos);
+            return `X = ${realX.toFixed(2)}`;
+          }
+        }
       }
     },
     scales: {
       x: { 
-        type: 'logarithmic',
+        type: 'linear',
         title: { display: true, text: 'IL / I₀h', font: {size: 14} },
-        min: 0.1,
-        max: 10
+        min: 0,
+        max: 1,
+        ticks: {
+          callback: function(value) {
+            const realX = posToX(value);
+            if ([0, 1, 1.25, 1.5, 2, 3, 4, 8].includes(realX)) {
+              return realX;
+            }
+            return '';
+          }
+        }
       },
       y: { 
         title: { display: true, text: 'β', font: {size: 14} },
-        min: 1.3,
-        max: 3.5
+        min: 1.4,
+        max: 4
       }
     }
   }
@@ -271,15 +328,14 @@ function calculateBeta() {
   if (mode === 'direct') {
     xVal = parseFloat(document.getElementById('xInput').value);
   } else {
-    // Calculate X from components
     const i = parseFloat(document.getElementById('iInput').value);
     const i0 = parseFloat(document.getElementById('i0Input').value);
     const l = parseFloat(document.getElementById('lInput').value);
     const h = parseFloat(document.getElementById('hInput').value);
     
     if (isNaN(i) || isNaN(i0) || isNaN(l) || isNaN(h) || i0 <= 0 || h <= 0) {
-      resultEl.textContent = "⚠ Indtast alle komponentværdier (I, I₀, L, h)!";
-      resultEl.className = "error";
+      document.getElementById('result').textContent = "⚠ Indtast alle komponentværdier (I, I₀, L, h)!";
+      document.getElementById('result').className = "error";
       return;
     }
     
@@ -294,11 +350,14 @@ function calculateBeta() {
     resultEl.className = "error";
     return;
   }
-  if (isNaN(xVal) || xVal < 0.1 || xVal > 8) {
-    resultEl.textContent = "⚠ Indtast en gyldig X-værdi mellem 0.1 og 8!";
+  if (isNaN(xVal) || xVal < 0 || xVal > 8) {
+    resultEl.textContent = "⚠ Indtast en gyldig X-værdi mellem 0 og 8!";
     resultEl.className = "error";
     return;
   }
+
+  // Convert X to position for interpolation
+  const xPos = xToPos(xVal);
 
   // Find de to nærmeste μ-værdier
   const muKeys = Object.keys(dataSets).map(Number).sort((a,b)=>a-b);
@@ -312,16 +371,15 @@ function calculateBeta() {
     }
   }
   
-  // Håndter grænsetilfælde
   if (mu1 === undefined) {
     mu1 = mu2 = muKeys[0];
   } else if (mu2 === undefined) {
     mu1 = mu2 = muKeys[muKeys.length - 1];
   }
 
-  // Interpoler β for begge μ-værdier
-  const beta1 = interpolateX(dataSets[mu1], xVal);
-  const beta2 = interpolateX(dataSets[mu2], xVal);
+  // Interpoler β for begge μ-værdier using transformed data
+  const beta1 = interpolateX(transformedDataSets[mu1], xPos);
+  const beta2 = interpolateX(transformedDataSets[mu2], xPos);
 
   if (beta1 === null || beta2 === null) {
     resultEl.textContent = "⚠ X er uden for dataområdet!";
@@ -329,7 +387,6 @@ function calculateBeta() {
     return;
   }
 
-  // Lineær interpolation mellem de to β-værdier
   const beta = mu1 === mu2 ? beta1 : 
                beta1 + (muVal - mu1) * (beta2 - beta1) / (mu2 - mu1);
   
@@ -338,29 +395,26 @@ function calculateBeta() {
 
   // Opdater hjælpelinjer og punkt
   const datasets = chart.data.datasets;
-  datasets[datasets.length - 3].data = [{x: xVal, y: 1.3}, {x: xVal, y: beta}]; // Lodret
-  datasets[datasets.length - 2].data = [{x: 0.1, y: beta}, {x: xVal, y: beta}]; // Vandret
-  datasets[datasets.length - 1].data = [{x: xVal, y: beta}]; // Punkt
+  datasets[datasets.length - 3].data = [{x: xPos, y: 1.3}, {x: xPos, y: beta}];
+  datasets[datasets.length - 2].data = [{x: 0, y: beta}, {x: xPos, y: beta}];
+  datasets[datasets.length - 1].data = [{x: xPos, y: beta}];
   
   chart.update();
 }
 
-function interpolateX(points, xVal) {
-  // Håndter hvis xVal er uden for punkternes område
-  if (xVal < points[0].x || xVal > points[points.length - 1].x) {
+function interpolateX(points, xPos) {
+  if (xPos < points[0].x || xPos > points[points.length - 1].x) {
     return null;
   }
   
-  // Find de to punkter som xVal ligger imellem
   for (let i = 0; i < points.length - 1; i++) {
-    if (xVal >= points[i].x && xVal <= points[i+1].x) {
+    if (xPos >= points[i].x && xPos <= points[i+1].x) {
       const x1 = points[i].x;
       const y1 = points[i].y;
       const x2 = points[i+1].x;
       const y2 = points[i+1].y;
       
-      // Lineær interpolation
-      return y1 + (xVal - x1) * (y2 - y1) / (x2 - x1);
+      return y1 + (xPos - x1) * (y2 - y1) / (x2 - x1);
     }
   }
   
