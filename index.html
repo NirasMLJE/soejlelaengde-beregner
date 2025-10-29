@@ -390,7 +390,7 @@ function calculateBeta() {
   const beta = mu1 === mu2 ? beta1 : 
                beta1 + (muVal - mu1) * (beta2 - beta1) / (mu2 - mu1);
   
-  resultEl.textContent = `β = ${beta.toFixed(3)}`;
+  resultEl.textContent = `β = ${beta.toFixed(2)}`;
   resultEl.className = "";
 
   // Opdater hjælpelinjer og punkt
@@ -424,3 +424,4 @@ function interpolateX(points, xPos) {
 
 </body>
 </html>
+
